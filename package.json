@@ -1,0 +1,12 @@
+{
+  "name": "marketino-payment-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@ton/core": "^0.63.1"
+  }
+}
