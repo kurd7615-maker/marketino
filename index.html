@@ -41,7 +41,7 @@ testBuyButton.addEventListener("click", async () => {
   if (!token) return;
   testBuyButton.disabled = true; testBuyButton.textContent = "Creating test order…";
   try {
-    const response = await fetch(API_BASE + "/api/create-order", {
+    const response = await fetch(API_BASE + "/api/create-test-order", {
       method:"POST",
       headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},
       body:"{}"
