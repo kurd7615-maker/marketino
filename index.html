@@ -62,7 +62,7 @@ testBuyButton.addEventListener("click", async () => {
     const orderAmount = String(data.order.amount);
     const tokenName = String(data.payment.token || "").toUpperCase();
     const network = String(data.payment.network || data.order.network || "").toUpperCase();
-    if (amount !== "3.00" || orderAmount !== "3.00" || tokenName !== "USDT" || network !== "TON") {
+    if (!Number.isFinite(Number(amount)) || Number(amount) !== 3 || !Number.isFinite(Number(orderAmount)) || Number(orderAmount) !== 3 || tokenName !== "USDT" || network !== "TON") {
       throw new Error("SECURITY CHECK FAILED: Server did not confirm an exact 3.00 USDT order on TON. No payment details are shown. Do not transfer funds. Report order " + String(data.order.id || "unknown") + " to support.");
     }
     currentOrderId = data.order.id;
