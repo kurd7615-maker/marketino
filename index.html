@@ -39,27 +39,51 @@ let currentOrderId = "";
 testBuyButton.addEventListener("click", async () => {
   const token = prompt("Enter the private Marketino test token. It is not stored by this page:");
   if (!token) return;
-  testBuyButton.disabled = true; testBuyButton.textContent = "Creating test order…";
+  testBuyButton.disabled = true;
+  testBuyButton.textContent = "Creating verified 3 USDT test order…";
+  panel.hidden = false;
+  document.getElementById("orderTitle").textContent = "3 USDT test order";
+  document.getElementById("orderStatus").textContent = "Requesting a fresh test order…";
+  document.getElementById("payAmount").textContent = "Not verified";
+  document.getElementById("payAddress").textContent = "Hidden until amount verification";
+  document.getElementById("payMemo").textContent = "Hidden until amount verification";
+  document.getElementById("paymentInstructions").textContent = "Do not transfer until the server confirms exactly 3.00 USDT.";
+  document.getElementById("checkResult").textContent = "";
   try {
     const response = await fetch(API_BASE + "/api/create-test-order", {
       method:"POST",
+      cache:"no-store",
       headers:{"Content-Type":"application/json","Authorization":"Bearer " + token},
       body:"{}"
     });
     const data = await response.json();
     if (!response.ok || !data.order || !data.payment) throw new Error(data.error || "Could not create test order.");
+    const amount = String(data.payment.amount);
+    const orderAmount = String(data.order.amount);
+    const tokenName = String(data.payment.token || "").toUpperCase();
+    const network = String(data.payment.network || data.order.network || "").toUpperCase();
+    if (amount !== "3.00" || orderAmount !== "3.00" || tokenName !== "USDT" || network !== "TON") {
+      throw new Error("SECURITY CHECK FAILED: Server did not confirm an exact 3.00 USDT order on TON. No payment details are shown. Do not transfer funds. Report order " + String(data.order.id || "unknown") + " to support.");
+    }
     currentOrderId = data.order.id;
-    document.getElementById("orderTitle").textContent = "Test order " + currentOrderId;
-    document.getElementById("orderStatus").textContent = "Test order created. This is a 3 USDT test order.";
-    document.getElementById("payAmount").textContent = data.payment.amount + " " + data.payment.token;
+    document.getElementById("orderTitle").textContent = "Verified test order " + currentOrderId;
+    document.getElementById("orderStatus").textContent = "Server verified the test amount: 3.00 USDT.";
+    document.getElementById("payAmount").textContent = "3.00 USDT";
     document.getElementById("payAddress").textContent = data.payment.address;
     document.getElementById("payMemo").textContent = data.payment.memo;
-    document.getElementById("paymentInstructions").textContent = "TEST ORDER: Send exactly " + data.payment.amount + " " + data.payment.token + " on TON and include this memo exactly. This order is not confirmed until Marketino verifies the transfer.";
-    document.getElementById("checkResult").textContent = "";
-    panel.hidden = false;
+    document.getElementById("paymentInstructions").textContent = "TEST ONLY: The server confirmed exactly 3.00 USDT on TON. Include the memo exactly as shown. This order is not confirmed until Marketino verifies the transfer.";
+  } catch (error) {
+    currentOrderId = "";
+    document.getElementById("orderStatus").textContent = error.message || "Test order could not be verified.";
+    document.getElementById("payAmount").textContent = "BLOCKED — amount not verified";
+    document.getElementById("payAddress").textContent = "Hidden for safety";
+    document.getElementById("payMemo").textContent = "Hidden for safety";
+    document.getElementById("paymentInstructions").textContent = "Do not send any funds. The server response did not pass the exact 3.00 USDT safety check.";
+  } finally {
+    testBuyButton.disabled = false;
+    testBuyButton.textContent = "Test order — 3 USDT";
     panel.scrollIntoView({behavior:"smooth",block:"nearest"});
-  } catch (error) { alert(error.message || "Could not create test order."); }
-  finally { testBuyButton.disabled = false; testBuyButton.textContent = "Test order — 3 USDT"; }
+  }
 });
 buyButton.addEventListener("click", async () => {
   buyButton.disabled = true; buyButton.textContent = "Creating order…";
