@@ -25,9 +25,9 @@ footer{padding:30px 24px;background:#17231f;color:#dbe5de}.small{font-size:.9rem
 <main>
 <div class="hero"><div class="wrap"><div class="eyebrow">Useful digital tools</div><h1>Make your next career move with confidence.</h1><p>Simple, practical templates and guides designed to help job seekers stay organized, prepare thoughtfully, and present their experience clearly.</p><a class="btn" href="#product">Explore the starter kit</a></div></div>
 <section id="product"><div class="wrap"><div class="eyebrow">Featured download</div><h2>International Job Seeker Kit</h2><p class="muted">A practical starter bundle to organize your job search and prepare stronger applications.</p>
-<div class="card"><span class="pill">Digital bundle</span><div class="price">$9</div><ul><li>Editable resume template</li><li>Editable cover letter template</li><li>Job application tracker spreadsheet</li><li>Interview preparation guide</li></ul><p class="small">Pay with USDT on the TON network. Each order receives a unique payment reference. Payments are currently checked manually; no download is released automatically.</p><button class="btn" id="buyButton" type="button">Create payment order — 9 USDT</button><div id="orderPanel" class="tile" hidden style="margin-top:18px"><b id="orderTitle">Your order</b><p id="orderStatus" class="muted">Preparing order…</p><p><b>Amount:</b> <span id="payAmount">9.00 USDT</span></p><p><b>Network:</b> TON</p><p><b>Wallet address:</b><br><code id="payAddress" style="overflow-wrap:anywhere"></code> <button type="button" data-copy="payAddress">Copy</button></p><p><b>Payment memo (required):</b><br><code id="payMemo" style="overflow-wrap:anywhere"></code> <button type="button" data-copy="payMemo">Copy</button></p><p class="small" id="paymentInstructions">Send exactly 9.00 USDT on TON and include the memo exactly as shown. Do not send another token or use another network. Keep your transaction reference. This order is not confirmed until Marketino reviews the transfer.</p><button type="button" id="checkButton">Check order status</button><p id="checkResult" class="small" aria-live="polite"></p></div><p class="small">Never share your wallet recovery phrase or private key.</p></div></div></section>
+<div class="card"><span class="pill">Digital bundle</span><div class="price">$9</div><ul><li>Editable resume template</li><li>Editable cover letter template</li><li>Job application tracker spreadsheet</li><li>Interview preparation guide</li></ul><p class="small">Pay with USDT on the TON network. Each order receives a unique payment reference. Payments are checked automatically. Once the exact payment is verified on TON, your secure download link appears here.</p><button class="btn" id="buyButton" type="button">Create payment order — 9 USDT</button><div id="orderPanel" class="tile" hidden style="margin-top:18px"><b id="orderTitle">Your order</b><p id="orderStatus" class="muted">Preparing order…</p><p><b>Amount:</b> <span id="payAmount">9.00 USDT</span></p><p><b>Network:</b> TON</p><p><b>Wallet address:</b><br><code id="payAddress" style="overflow-wrap:anywhere"></code> <button type="button" data-copy="payAddress">Copy</button></p><p><b>Payment memo (required):</b><br><code id="payMemo" style="overflow-wrap:anywhere"></code> <button type="button" data-copy="payMemo">Copy</button></p><p class="small" id="paymentInstructions">Send the exact amount of USDT on the TON network and include the memo exactly as shown. Do not send another token or use another network. Keep this page open or return to it to see automatic payment confirmation. Never send funds until you have checked the address and memo.</p><button type="button" id="checkButton">Check payment now</button><p id="checkResult" class="small" aria-live="polite">Automatic checking runs every 5 seconds while this order is open.</p><a class="btn" id="downloadButton" href="#" hidden rel="noopener">Download your purchase</a></div><p class="small">Never share your wallet recovery phrase or private key.</p></div></div></section>
 <section id="about" style="background:#f8faf8"><div class="wrap"><div class="eyebrow">About Marketino</div><h2>Digital resources that make work simpler.</h2><div class="grid"><div class="tile"><b>Practical</b><p class="muted">Clear tools made for everyday tasks.</p></div><div class="tile"><b>Editable</b><p class="muted">Templates you can adapt to your needs.</p></div><div class="tile"><b>Focused</b><p class="muted">Less clutter, more useful structure.</p></div></div></div></section>
-<section id="faq"><div class="wrap"><div class="eyebrow">FAQ</div><h2>Good to know</h2><p><b>Is this an instant download?</b><br><span class="muted">Not yet. Online checkout and automated delivery are still being set up.</span></p><p><b>Can I customize the templates?</b><br><span class="muted">The included document and spreadsheet templates are designed to be editable.</span></p></div></section>
+<section id="faq"><div class="wrap"><div class="eyebrow">FAQ</div><h2>Good to know</h2><p><b>Is this an instant download?</b><br><span class="muted">After the exact USDT payment is verified on TON, a secure download link is shown automatically. Unpaid orders cannot download.</span></p><p><b>Can I customize the templates?</b><br><span class="muted">The included document and spreadsheet templates are designed to be editable.</span></p></div></section>
 <section id="contact"><div class="wrap"><div class="eyebrow">Contact</div><h2>Questions?</h2><p class="muted">Contact details will be added before the store opens for sales.</p></div></section>
 </main><footer><div class="wrap">© 2026 Marketino · Digital products and practical resources</div></footer>
 <script>
@@ -49,6 +49,10 @@ buyButton.addEventListener("click", async () => {
     document.getElementById("payMemo").textContent = data.payment.memo;
     document.getElementById("checkResult").textContent = "";
     panel.hidden = false;
+    downloadButton.hidden = true;
+    if (pollTimer) clearInterval(pollTimer);
+    await checkOrderStatus();
+    pollTimer = setInterval(checkOrderStatus, 5000);
     panel.scrollIntoView({behavior:"smooth",block:"nearest"});
   } catch (error) { alert(error.message || "Could not connect to the payment service."); }
   finally { buyButton.disabled = false; buyButton.textContent = "Create payment order — 9 USDT"; }
@@ -58,14 +62,37 @@ document.querySelectorAll("[data-copy]").forEach(button => button.addEventListen
   try { await navigator.clipboard.writeText(value); button.textContent = "Copied"; setTimeout(() => button.textContent = "Copy", 1500); }
   catch { document.getElementById(button.dataset.copy).focus(); }
 }));
-document.getElementById("checkButton").addEventListener("click", async () => {
-  if (!currentOrderId) return;
-  const result = document.getElementById("checkResult"); result.textContent = "Checking…";
+const downloadButton = document.getElementById("downloadButton");
+let pollTimer = null;
+let checkInProgress = false;
+async function checkOrderStatus() {
+  if (!currentOrderId || checkInProgress) return;
+  checkInProgress = true;
+  const result = document.getElementById("checkResult");
+  result.textContent = "Checking payment confirmation…";
   try {
-    const response = await fetch(API_BASE + "/api/check-order/" + encodeURIComponent(currentOrderId));
+    const response = await fetch(API_BASE + "/api/check-order/" + encodeURIComponent(currentOrderId), {cache:"no-store"});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Status check failed.");
-    result.textContent = "Current status: " + (data.order?.status || "pending") + ". Payment verification is manual; this check does not confirm a transfer or release a download.";
-  } catch (error) { result.textContent = error.message || "Could not check status."; }
-});
-</script></body></html>
+    const order = data.order || {};
+    if (order.status === "paid" && order.download_url) {
+      result.textContent = "Payment confirmed. Your secure download is ready.";
+      downloadButton.href = order.download_url;
+      downloadButton.hidden = false;
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    } else if (order.status === "expired") {
+      result.textContent = "This order has expired and no download is available. Please create a new order.";
+      downloadButton.hidden = true;
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    } else {
+      result.textContent = "Payment not confirmed yet. The system will check again automatically.";
+      downloadButton.hidden = true;
+    }
+  } catch (error) {
+    result.textContent = (error.message || "Could not check status.") + " We will retry automatically.";
+  } finally {
+    checkInProgress = false;
+  }
+}
+document.getElementById("checkButton").addEventListener("click", checkOrderStatus);
+</body></html>
