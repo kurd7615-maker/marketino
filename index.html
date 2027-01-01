@@ -58,6 +58,8 @@ footer{padding:30px 24px;background:#17231f;color:#dbe5de}.small{font-size:.9rem
 <div class="card"><span class="pill">Digital bundle</span><div class="price">$9</div><ul><li>Editable resume template</li><li>Editable cover letter template</li><li>Job application tracker spreadsheet</li><li>Interview preparation guide</li></ul><p class="small">Pay with USDT on the TON network. Each order receives a unique payment reference. Payments are checked automatically. Once the exact payment is verified on TON, your secure download link appears here.</p><button class="btn" id="buyButton" type="button">Create payment order — 9 USDT</button><div id="orderPanel" class="tile" hidden style="margin-top:18px"><b id="orderTitle">Your order</b><p id="orderStatus" class="muted">Preparing order…</p><p><b>Amount:</b> <span id="payAmount">9.00 USDT</span></p><p><b>Network:</b> TON</p><p><b>Wallet address:</b><br><code id="payAddress" style="overflow-wrap:anywhere"></code> <button type="button" data-copy="payAddress">Copy</button></p><p><b>Payment memo (required):</b><br><code id="payMemo" style="overflow-wrap:anywhere"></code> <button type="button" data-copy="payMemo">Copy</button></p><p class="small" id="paymentInstructions">Send the exact amount of USDT on the TON network and include the memo exactly as shown. Do not send another token or use another network. Keep this page open or return to it to see automatic payment confirmation. Never send funds until you have checked the address and memo.</p><button type="button" id="checkButton">Check payment now</button><p id="checkResult" class="small" aria-live="polite">Automatic checking runs every 5 seconds while this order is open.</p><a class="btn" id="downloadButton" href="#" hidden rel="noopener">Download your purchase</a></div><p class="small">Never share your wallet recovery phrase or private key.</p></div></div></section>
 <section id="about" style="background:#f8faf8"><div class="wrap"><div class="eyebrow">About Marketino</div><h2>Digital resources that make work simpler.</h2><div class="grid"><div class="tile"><b>Practical</b><p class="muted">Clear tools made for everyday tasks.</p></div><div class="tile"><b>Editable</b><p class="muted">Templates you can adapt to your needs.</p></div><div class="tile"><b>Focused</b><p class="muted">Less clutter, more useful structure.</p></div></div></div></section>
 <section id="faq"><div class="wrap"><div class="eyebrow">FAQ</div><h2>Good to know</h2><p><b>Is this an instant download?</b><br><span class="muted">After the exact USDT payment is verified on TON, a secure download link is shown automatically. Unpaid orders cannot download.</span></p><p><b>Can I customize the templates?</b><br><span class="muted">The included document and spreadsheet templates are designed to be editable.</span></p></div></section>
+
+<section id="recover-order" style="background:#f2f7f3"><div class="wrap"><div class="eyebrow">Order recovery</div><h2>Already paid? Find your order</h2><p class="muted">If you closed the page after paying, enter the order code shown as your payment memo. We will check the order securely and show the download only after payment is confirmed.</p><div class="card"><form id="recoverForm"><label for="recoverCode"><b>Order code / payment memo</b></label><input id="recoverCode" name="recoverCode" type="text" autocomplete="off" autocapitalize="characters" placeholder="MK-XXXXXXXXXXXX" required maxlength="64" style="display:block;width:100%;padding:14px;margin:10px 0;border:1px solid #cbd8cf;border-radius:9px;font:inherit"><button class="btn" id="recoverButton" type="submit">Find my order</button></form><p id="recoverResult" class="small" role="status" aria-live="polite"></p><a class="btn" id="recoverDownload" href="#" hidden rel="noopener">Download your purchase</a></div></div></section>
 <section id="contact"><div class="wrap"><div class="eyebrow">Contact</div><h2>Questions?</h2><p class="muted">For support and questions, contact us at <a href="mailto:marketino.global@gmail.com">marketino.global@gmail.com</a>.</p></div></section>
 </main><footer><div class="wrap">© 2026 Marketino · Digital products and practical resources</div></footer>
 <script>
@@ -125,4 +127,44 @@ async function checkOrderStatus() {
   }
 }
 document.getElementById("checkButton").addEventListener("click", checkOrderStatus);
+
+const recoverForm = document.getElementById("recoverForm");
+const recoverButton = document.getElementById("recoverButton");
+const recoverResult = document.getElementById("recoverResult");
+const recoverDownload = document.getElementById("recoverDownload");
+recoverForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const orderCode = document.getElementById("recoverCode").value.trim().toUpperCase();
+  recoverDownload.hidden = true;
+  recoverDownload.removeAttribute("href");
+  if (!/^MK-[A-Z0-9-]{8,60}$/.test(orderCode)) {
+    recoverResult.textContent = "Please enter a valid Marketino order code / payment memo.";
+    return;
+  }
+  recoverButton.disabled = true;
+  recoverButton.textContent = "Searching…";
+  recoverResult.textContent = "Checking your order and payment status…";
+  try {
+    const response = await fetch(API_BASE + "/api/check-order/" + encodeURIComponent(orderCode), {cache:"no-store"});
+    const data = await response.json();
+    if (response.status === 404) throw new Error("We couldn't find an order with that code. Check the code and try again.");
+    if (!response.ok) throw new Error(data.error || "We couldn't check this order right now. Please try again.");
+    const order = data.order || {};
+    if (order.status === "paid" && order.download_url) {
+      recoverResult.textContent = "Payment confirmed. Your secure download is ready.";
+      recoverDownload.href = order.download_url;
+      recoverDownload.hidden = false;
+    } else if (order.status === "expired") {
+      recoverResult.textContent = "This order has expired and payment has not been confirmed. Contact support if you already paid.";
+    } else {
+      recoverResult.textContent = "This order is not marked as paid yet. No download is available. If you have just paid, wait a little and check again.";
+    }
+  } catch (error) {
+    recoverResult.textContent = error.message || "Unable to find your order. Please try again.";
+  } finally {
+    recoverButton.disabled = false;
+    recoverButton.textContent = "Find my order";
+  }
+});
+
 </script></body></html>
